@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { PRO_UI, isPro } from './pro';
 import { INPUT_SOURCES, normalizePending, parseFavourites, parseFolderRules, platformSupport, type InputSource, type Pending } from './shortcut';
 import type ShortcutsBridgePlugin from './main';
@@ -71,6 +71,7 @@ export class ShortcutsBridgeSettingTab extends PluginSettingTab {
 		const rules = parseFolderRules(this.plugin.settings.folderRules);
 		const problems = [...favs.problems, ...(isPro() ? rules.problems.map((p) => `Folder rules, ${p}`) : [])];
 		return [
+			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'shortcuts-bridge', surface: 'settings', detail: PRO_UI.proSummary }); } },
 			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 			{
 				name: 'Platform',
