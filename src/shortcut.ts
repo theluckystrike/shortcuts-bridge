@@ -173,7 +173,8 @@ function parseFields(parts: string[], where: string, problems: string[]): Favour
 
 function dataLines(text: string): { n: number; parts: string[] }[] {
 	const out: { n: number; parts: string[] }[] = [];
-	text.split(/\r?\n/).forEach((raw, i) => {
+	const clean = text.replace(/^\uFEFF/, '');
+	clean.split(/\r\n|\r|\n/).forEach((raw, i) => {
 		const line = raw.trim();
 		if (line === '' || line.startsWith('#')) return;
 		out.push({ n: i + 1, parts: line.split('|') });
@@ -218,9 +219,10 @@ export function normalizeFolder(folder: string): string {
 
 /** The rule with the longest folder that holds the note. A folder matches whole path segments only. */
 export function matchFolderRule(rules: FolderRule[], notePath: string): FolderRule | null {
+	const normalizedPath = notePath.trim().replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\//, '');
 	let best: FolderRule | null = null;
 	for (const r of rules) {
-		const hit = r.folder === '' || notePath.startsWith(r.folder + '/');
+		const hit = r.folder === '' || normalizedPath.startsWith(r.folder + '/');
 		if (hit && (best === null || r.folder.length > best.folder.length)) best = r;
 	}
 	return best;
@@ -235,7 +237,7 @@ export function parseBlock(source: string): { ok: true; favourite: Favourite } |
 	const f = { name: '', input: 'note' as InputSource, output: 'none' as Output, label: '' };
 	let inputWord = '';
 	let outputWord = '';
-	for (const raw of source.split(/\r?\n/)) {
+	for (const raw of source.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)) {
 		const line = raw.trim();
 		if (line === '') continue;
 		const m = BLOCK_KEY.exec(line);
@@ -269,11 +271,15 @@ const ID_PATTERN = /^[a-z0-9]{8,32}$/;
 
 /** Reads the parameters that Obsidian passes to the protocol handler. */
 export function parseCallback(params: Record<string, string>): Callback {
-	const id = params['id'] ?? '';
+	if (!params || typeof params !== 'object') return { kind: 'invalid', reason: 'The callback has no valid request id.' };
+	const id = typeof params['id'] === 'string' ? params['id'] : '';
 	if (!ID_PATTERN.test(id)) return { kind: 'invalid', reason: 'The callback has no valid request id.' };
 	const status = params['status'];
 	if (status === 'cancel') return { kind: 'cancel', id };
-	if (status === 'error') return { kind: 'error', id, message: (params['errorMessage'] ?? params['error'] ?? '').trim() };
+	if (status === 'error') {
+		const rawMsg = typeof params['errorMessage'] === 'string' ? params['errorMessage'] : typeof params['error'] === 'string' ? params['error'] : '';
+		return { kind: 'error', id, message: rawMsg.trim() };
+	}
 	if (status === 'success') return { kind: 'success', id, result: typeof params['result'] === 'string' ? params['result'] : null };
 	return { kind: 'invalid', reason: 'The callback status is not success, cancel or error.' };
 }
@@ -303,7 +309,7 @@ export function normalizePending(raw: unknown): Pending[] {
 	if (!Array.isArray(raw)) return [];
 	const out: Pending[] = [];
 	for (const r of raw as Partial<Pending>[]) {
-		if (!r || typeof r.id !== 'string' || !ID_PATTERN.test(r.id) || typeof r.path !== 'string' || typeof r.shortcut !== 'string' || typeof r.created !== 'number') continue;
+		if (!r || typeof r.id !== 'string' || !ID_PATTERN.test(r.id) || typeof r.path !== 'string' || typeof r.shortcut !== 'string' || typeof r.created !== 'number' || !Number.isFinite(r.created) || r.created < 0) continue;
 		const output = parseOutput(typeof r.output === 'string' ? r.output : '');
 		if (output === null || output === 'none') continue;
 		const entry: Pending = { id: r.id, path: r.path, output, shortcut: r.shortcut, created: r.created };
@@ -342,7 +348,7 @@ export function takePending(list: Pending[], id: string, now: number): { entry: 
 
 /** Adds text at the end of a note, on its own line. */
 export function appendText(doc: string, text: string): string {
-	const body = text.replace(/\n+$/, '');
+	const body = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
 	if (doc === '') return body + '\n';
 	return doc + (doc.endsWith('\n') ? '' : '\n') + body + '\n';
 }

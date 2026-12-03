@@ -82,6 +82,9 @@ export default class ShortcutsBridgePlugin extends Plugin {
 
 	onunload(): void {
 		resetPro();
+		this.pro = null;
+		this.settingTab = null;
+		this.favouriteCommandIds = [];
 	}
 
 	async loadSettings(): Promise<void> {

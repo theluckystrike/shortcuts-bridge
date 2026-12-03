@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from 'obsidian-test-mocks/obsidian';
 import ShortcutsBridgePlugin from '../src/main';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../src/settings';
-import { encodeParam } from '../src/shortcut';
+import { appendText, encodeParam, matchFolderRule, normalizePending, parseBlock, parseCallback, parseFavourites, parseFolderRules } from '../src/shortcut';
 import manifest from '../manifest.json';
 
 describe('ShortcutsBridgePlugin', () => {
@@ -44,5 +44,70 @@ describe('encodeParam', () => {
 	it('replaces a lone surrogate with U+FFFD instead of throwing', () => {
 		expect(encodeParam('a\ud800b')).toBe('a%EF%BF%BDb');
 		expect(encodeParam('a\udc00b')).toBe('a%EF%BF%BDb');
+	});
+});
+
+describe('edge-case hardening', () => {
+	it('strips UTF-8 BOM and handles CRLF/CR in favourites, folder rules, and shortcut blocks', () => {
+		const favs = parseFavourites('\uFEFF# comment\r\nSummarise | selection | cursor\rTranslate | note');
+		expect(favs.problems).toEqual([]);
+		expect(favs.items).toHaveLength(2);
+		expect(favs.items[0]?.name).toBe('Summarise');
+		expect(favs.items[1]?.name).toBe('Translate');
+
+		const rules = parseFolderRules('\uFEFFProjects\\Sub | Summarise | note\r\n/ | Fallback | title');
+		expect(rules.problems).toEqual([]);
+		expect(rules.items[0]?.folder).toBe('Projects/Sub');
+
+		const block = parseBlock('\uFEFFname: Summarise\r\ninput: note\routput: append');
+		expect(block.ok).toBe(true);
+		if (block.ok) {
+			expect(block.favourite.name).toBe('Summarise');
+			expect(block.favourite.output).toBe('append');
+		}
+	});
+
+	it('matches folder rules against Windows backslashes and leading slashes', () => {
+		const rules = parseFolderRules('Projects/Work | WorkShortcut | note\n/ | RootShortcut | title').items;
+		expect(matchFolderRule(rules, 'Projects\\Work\\Plan.md')?.name).toBe('WorkShortcut');
+		expect(matchFolderRule(rules, '/Projects//Work/Plan.md')?.name).toBe('WorkShortcut');
+	});
+
+	it('drops pending entries with NaN, Infinity, or negative timestamps', () => {
+		const base = { id: 'abc12345', path: 'a.md', output: 'cursor', shortcut: 'S' };
+		const list = normalizePending([
+			{ ...base, created: Number.NaN },
+			{ ...base, id: 'def67890', created: Number.POSITIVE_INFINITY },
+			{ ...base, id: 'ghi12345', created: -5 },
+			{ ...base, id: 'jkl67890', created: 1000 },
+		]);
+		expect(list).toHaveLength(1);
+		expect(list[0]?.id).toBe('jkl67890');
+	});
+
+	it('normalizes trailing CRLF in appendText', () => {
+		expect(appendText('line1\n', 'line2\r\n\r\n')).toBe('line1\nline2\n');
+		expect(appendText('', 'a\r\nb\r\n')).toBe('a\nb\n');
+	});
+
+	it('handles null or malformed callback params safely', () => {
+		expect(parseCallback(null as never).kind).toBe('invalid');
+		expect(parseCallback({ id: 123 as never, status: 'success' } as never).kind).toBe('invalid');
+		expect(parseCallback({ id: 'abc12345', status: 'error', errorMessage: null as never } as never)).toEqual({
+			kind: 'error',
+			id: 'abc12345',
+			message: '',
+		});
+	});
+
+	it('repairs primitive or array saved settings and clears state on onunload', () => {
+		expect(normalizeSettings([] as never)).toEqual(DEFAULT_SETTINGS);
+		expect(normalizeSettings('corrupt' as never)).toEqual(DEFAULT_SETTINGS);
+
+		const app = App.createConfigured__({ files: {} });
+		const plugin = new ShortcutsBridgePlugin(app as never, manifest as never);
+		plugin.pro = { isPro: () => true } as never;
+		plugin.onunload();
+		expect(plugin.pro).toBeNull();
 	});
 });

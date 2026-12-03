@@ -31,7 +31,7 @@ export const DEFAULT_SETTINGS: ShortcutsBridgeSettings = {
 
 /** Fills gaps and drops bad values from saved data, so old or hand-edited data.json never breaks the plugin. */
 export function normalizeSettings(saved: Partial<ShortcutsBridgeSettings> | null | undefined): ShortcutsBridgeSettings {
-	const s = saved ?? {};
+	const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
 	const max = typeof s.maxChars === 'number' && Number.isFinite(s.maxChars) ? Math.round(s.maxChars) : DEFAULT_SETTINGS.maxChars;
 	return {
 		favourites: typeof s.favourites === 'string' ? s.favourites : DEFAULT_SETTINGS.favourites,
