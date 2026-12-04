@@ -71,7 +71,23 @@ export class ShortcutsBridgeSettingTab extends PluginSettingTab {
 		const rules = parseFolderRules(this.plugin.settings.folderRules);
 		const problems = [...favs.problems, ...(isPro() ? rules.problems.map((p) => `Folder rules, ${p}`) : [])];
 		return [
-			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'shortcuts-bridge', surface: 'settings', detail: PRO_UI.proSummary }); } },
+			{
+				name: 'Pro catalog value',
+				visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
+				render: (setting: Setting) => {
+					setting.settingEl.empty();
+					renderProValueCard(setting.settingEl, {
+						pluginId: 'shortcuts-bridge',
+						surface: 'settings',
+						detail: PRO_UI.proSummary,
+						proFeatures: [
+							'Write shortcut results back at the cursor, replace text, append, or update a note property',
+							'Assign a default shortcut per folder with longest-path matching across your vault',
+							'Embed clickable shortcut buttons directly inside notes using code blocks',
+						],
+					});
+				},
+			},
 			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 			{
 				name: 'Platform',
