@@ -11,13 +11,14 @@ export class ShortcutPicker extends SuggestModal<Favourite> {
 	) {
 		super(app);
 		this.setPlaceholder('Pick a favourite or type the name of a shortcut');
+		this.emptyStateText = 'Type any Apple Shortcut name to run it, or add favourites in settings.';
 	}
 
 	getSuggestions(query: string): Favourite[] {
 		const q = query.trim().toLowerCase();
 		const hits = this.favourites.filter((f) => `${f.label} ${f.name}`.toLowerCase().includes(q));
 		const typed = query.trim();
-		if (typed !== '' && !this.favourites.some((f) => f.name.toLowerCase() === q)) {
+		if (typed !== '' && !this.favourites.some((f) => f.name.trim().toLowerCase() === q)) {
 			hits.push({ name: typed, input: this.typedInput, output: 'none', label: '' });
 		}
 		return hits;

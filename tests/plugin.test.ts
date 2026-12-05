@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { App } from 'obsidian-test-mocks/obsidian';
 import ShortcutsBridgePlugin from '../src/main';
+import { ShortcutButton } from '../src/block';
+import { ShortcutPicker } from '../src/picker';
+import { bindPro, resetPro } from '../src/pro';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../src/settings';
 import { appendText, encodeParam, matchFolderRule, normalizePending, parseBlock, parseCallback, parseFavourites, parseFolderRules } from '../src/shortcut';
 import manifest from '../manifest.json';
@@ -109,5 +112,30 @@ describe('edge-case hardening', () => {
 		plugin.pro = { isPro: () => true } as never;
 		plugin.onunload();
 		expect(plugin.pro).toBeNull();
+	});
+
+	it('renders accessible shortcut buttons, alert roles for invalid blocks, and deduplicates trimmed picker matches', () => {
+		const badEl = document.createElement('div');
+		const badBlock = new ShortcutButton(badEl, 'input: note', 'a.md', () => undefined);
+		badBlock.draw();
+		expect(badEl.querySelector('.shortcuts-bridge-problem')?.getAttribute('role')).toBe('alert');
+
+		bindPro({ isPro: () => true, onChange: () => () => undefined } as never);
+		try {
+			const goodEl = document.createElement('div');
+			const goodBlock = new ShortcutButton(goodEl, 'name: Summarise\ninput: note\noutput: append', 'a.md', () => undefined);
+			goodBlock.draw();
+			const btn = goodEl.querySelector('button');
+			expect(btn?.getAttribute('type')).toBe('button');
+			expect(btn?.getAttribute('aria-label')).toBe('Run shortcut "Summarise" (input: note, output: append)');
+			expect(btn?.querySelector('.shortcuts-bridge-icon')?.getAttribute('aria-hidden')).toBe('true');
+		} finally {
+			resetPro();
+		}
+
+		const app = App.createConfigured__({ files: {} });
+		const picker = new ShortcutPicker(app as never, [{ name: ' Summarise ', input: 'note', output: 'none', label: 'Sum' }], 'selection', () => undefined);
+		expect(picker.emptyStateText).toContain('Type any Apple Shortcut name');
+		expect(picker.getSuggestions('summarise')).toHaveLength(1);
 	});
 });

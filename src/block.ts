@@ -24,7 +24,7 @@ export class ShortcutButton extends MarkdownRenderChild {
 		el.addClass('shortcuts-bridge-block');
 		const parsed = parseBlock(this.source);
 		if (!parsed.ok) {
-			el.createDiv({ cls: 'shortcuts-bridge-problem', text: `Shortcuts Bridge: ${parsed.error}` });
+			el.createDiv({ cls: 'shortcuts-bridge-problem', text: `Shortcuts Bridge: ${parsed.error}`, attr: { role: 'alert' } });
 			return;
 		}
 		const f = parsed.favourite;
@@ -32,8 +32,13 @@ export class ShortcutButton extends MarkdownRenderChild {
 			el.createDiv({ cls: 'shortcuts-bridge-pro', text: proText(`Shortcut button "${f.name}" is a pro feature.`) });
 			return;
 		}
-		const button = el.createEl('button', { cls: 'mod-cta shortcuts-bridge-button' });
-		setIcon(button.createSpan({ cls: 'shortcuts-bridge-icon' }), 'zap');
+		const details = f.output === 'none' ? `input: ${f.input}` : `input: ${f.input}, output: ${f.output}`;
+		const title = `Run shortcut "${f.name}" (${details})`;
+		const button = el.createEl('button', {
+			cls: 'mod-cta shortcuts-bridge-button',
+			attr: { type: 'button', title, 'aria-label': title },
+		});
+		setIcon(button.createSpan({ cls: 'shortcuts-bridge-icon', attr: { 'aria-hidden': 'true' } }), 'zap');
 		button.createSpan({ text: f.label || `Run ${f.name}` });
 		button.addEventListener('click', () => this.run(f, this.sourcePath));
 	}

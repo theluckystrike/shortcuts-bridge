@@ -1,10 +1,9 @@
 {
 	"id": "shortcuts-bridge",
 	"name": "Shortcuts Bridge",
-	"version": "1.2.7",
+	"version": "1.2.11",
 	"changes": [
-		"The Pro notice of Shortcuts Bridge now says that one payment turns on Pro in every NoteMods plugin.",
-		"The Shortcuts Bridge notice for a Pro feature now has a Sponsor on GitHub button."
+		"Shortcut code block buttons now expose descriptive aria-label tooltips, invalid blocks announce errors with role alert, and the shortcut picker shows a clearer empty state."
 	],
 	"tip": "The selection input sends the current line when nothing is selected.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. Shortcuts Bridge is one of over 100 small plugins that I make. Thank you for keeping it in your editor.",
