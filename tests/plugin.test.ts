@@ -171,4 +171,39 @@ describe('edge-case hardening', () => {
 		plugin.onunload();
 		expect(removeSpy).toHaveBeenCalledTimes(1);
 	});
+
+	it('copies a shortcuts:// URL to the clipboard without launching Shortcuts, even on Windows', async () => {
+		const app = App.createConfigured__({ files: { 'notes/plan.md': 'Ship v1.3' } });
+		const file = app.vault.getFileByPath('notes/plan.md');
+		const plugin = new ShortcutsBridgePlugin(app as never, manifest as never);
+		await plugin.loadSettings();
+		plugin.platformOverride = { isIosApp: false, isAndroidApp: false, isDesktopApp: true, isMacOS: false, isWin: true, isLinux: false, isTablet: false };
+
+		const writeText = vi.fn().mockResolvedValue(undefined);
+		Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+		const url = await plugin.copyShortcutUrl(
+			{ name: 'Summarise', input: 'note', output: 'cursor', label: '' },
+			{ file: file as never, editor: null },
+		);
+		expect(url).toBe('shortcuts://run-shortcut?name=Summarise&input=text&text=Ship%20v1.3');
+		expect(writeText).toHaveBeenCalledWith(url);
+		expect(plugin.settings.pending).toEqual([]);
+	});
+
+	it('refuses to copy a shortcut URL when the name is invalid, note is missing, or text exceeds maxChars', async () => {
+		const app = App.createConfigured__({ files: { 'notes/long.md': 'x'.repeat(1200) } });
+		const file = app.vault.getFileByPath('notes/long.md');
+		const plugin = new ShortcutsBridgePlugin(app as never, manifest as never);
+		await plugin.loadSettings();
+		plugin.settings.maxChars = 1000;
+
+		const writeText = vi.fn().mockResolvedValue(undefined);
+		Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+		expect(await plugin.copyShortcutUrl({ name: '   ', input: 'none', output: 'none', label: '' }, { file: null, editor: null })).toBeNull();
+		expect(await plugin.copyShortcutUrl({ name: 'Summarise', input: 'note', output: 'none', label: '' }, { file: null, editor: null })).toBeNull();
+		expect(await plugin.copyShortcutUrl({ name: 'Summarise', input: 'note', output: 'none', label: '' }, { file: file as never, editor: null })).toBeNull();
+		expect(writeText).not.toHaveBeenCalled();
+	});
 });

@@ -12,7 +12,7 @@ How far this was tested: the links that the plugin builds, and the way it handle
 
 ### Run a shortcut with your text
 
-Run the command "Run a shortcut". Pick a favourite, or type the name of any shortcut and press Enter.
+Run the command "Run a shortcut". Pick a favourite, or type the name of any shortcut and press Enter. You can also run "Copy shortcut URL" to copy the generated `shortcuts://` link to your clipboard without opening the Shortcuts app.
 
 <img src="https://raw.githubusercontent.com/theluckystrike/shortcuts-bridge/HEAD/docs/picker.png" alt="The Run a shortcut list with four favourites" width="720">
 

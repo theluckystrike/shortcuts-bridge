@@ -68,6 +68,7 @@ export default class ShortcutsBridgePlugin extends Plugin {
 		this.settingTab = new ShortcutsBridgeSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
 		this.addCommand({ id: 'run-shortcut', name: 'Run a shortcut', callback: () => this.openPicker() });
+		this.addCommand({ id: 'copy-shortcut-url', name: 'Copy shortcut URL', callback: () => this.openCopyUrlPicker() });
 		this.addCommand({ id: 'run-folder-default', name: 'Run the default shortcut of this folder', callback: () => void this.runFolderDefault() });
 		this.registerObsidianProtocolHandler(PROTOCOL_ACTION, (params) => void this.onCallback(params));
 		this.registerMarkdownCodeBlockProcessor('shortcut', (source, el, ctx) => {
@@ -132,6 +133,12 @@ export default class ShortcutsBridgePlugin extends Plugin {
 		const ctx = this.currentContext();
 		const favs = parseFavourites(this.settings.favourites).items;
 		new ShortcutPicker(this.app, favs, this.settings.defaultInput, (f) => void this.runFavourite(f, ctx)).open();
+	}
+
+	private openCopyUrlPicker(): void {
+		const ctx = this.currentContext();
+		const favs = parseFavourites(this.settings.favourites).items;
+		new ShortcutPicker(this.app, favs, this.settings.defaultInput, (f) => void this.copyShortcutUrl(f, ctx)).open();
 	}
 
 	private async runFromButton(f: Favourite, path: string): Promise<void> {
@@ -207,6 +214,24 @@ export default class ShortcutsBridgePlugin extends Plugin {
 	private stop(message: string): null {
 		new Notice(message);
 		return null;
+	}
+
+	/** Builds a shortcuts:// URL for the given favourite and copies it to the clipboard without launching Shortcuts. */
+	async copyShortcutUrl(fav: Favourite, ctx: RunContext): Promise<string | null> {
+		const bad = nameProblem(fav.name);
+		if (bad) return this.stop(bad);
+		if (NEEDS_FILE.has(fav.input) && !ctx.file) return this.stop('Open a note first.');
+		const gathered = await this.gather(fav.input, ctx);
+		if (!gathered) return this.stop('Could not read the note file.');
+		const chosen = chooseInput(fav.input, gathered);
+		if (chosen.mode === 'empty') return this.stop(chosen.reason);
+		const tooLong = chosen.mode === 'text' ? lengthProblem(chosen.text, this.settings.maxChars) : null;
+		if (tooLong) return this.stop(tooLong);
+		const text = chosen.mode === 'text' ? chosen.text : undefined;
+		const url = buildRunUrl({ name: fav.name, input: chosen.mode === 'text' || chosen.mode === 'clipboard' ? chosen.mode : 'none', text });
+		await navigator.clipboard.writeText(url);
+		new Notice(`Copied shortcut URL for "${fav.name}".`);
+		return url;
 	}
 
 	/** Runs one shortcut. Returns the URL that was opened, or null when nothing was sent (a notice says why). */
