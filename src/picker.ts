@@ -15,9 +15,9 @@ export class ShortcutPicker extends SuggestModal<Favourite> {
 	}
 
 	getSuggestions(query: string): Favourite[] {
-		const q = query.trim().toLowerCase();
+		const typed = (query ?? '').trim();
+		const q = typed.toLowerCase();
 		const hits = this.favourites.filter((f) => `${f.label} ${f.name}`.toLowerCase().includes(q));
-		const typed = query.trim();
 		if (typed !== '' && !this.favourites.some((f) => f.name.trim().toLowerCase() === q)) {
 			hits.push({ name: typed, input: this.typedInput, output: 'none', label: '' });
 		}
@@ -25,9 +25,12 @@ export class ShortcutPicker extends SuggestModal<Favourite> {
 	}
 
 	renderSuggestion(f: Favourite, el: HTMLElement): void {
-		el.createDiv({ text: f.label || f.name });
+		const heading = f.label || f.name;
 		const out = f.output === 'none' ? '' : `, output: ${f.output}`;
-		el.createEl('small', { text: `${f.name} (input: ${f.input}${out})` });
+		const meta = `${f.name} (input: ${f.input}${out})`;
+		el.setAttribute('aria-label', `${heading}, ${meta}`);
+		el.createDiv({ text: heading });
+		el.createEl('small', { text: meta });
 	}
 
 	onChooseSuggestion(f: Favourite): void {

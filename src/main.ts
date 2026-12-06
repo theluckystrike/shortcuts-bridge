@@ -81,6 +81,7 @@ export default class ShortcutsBridgePlugin extends Plugin {
 	}
 
 	onunload(): void {
+		for (const id of this.favouriteCommandIds) this.removeCommand(id);
 		resetPro();
 		this.pro = null;
 		this.settingTab = null;
@@ -150,10 +151,20 @@ export default class ShortcutsBridgePlugin extends Plugin {
 		await this.runFavourite(rule, ctx);
 	}
 
-	private async gather(source: InputSource, ctx: RunContext): Promise<InputContext> {
+	private async gather(source: InputSource, ctx: RunContext): Promise<InputContext | null> {
 		const { editor, file } = ctx;
 		let note = '';
-		if (source === 'note') note = editor ? editor.getValue() : file ? await this.app.vault.cachedRead(file) : '';
+		if (source === 'note') {
+			if (editor) {
+				note = editor.getValue();
+			} else if (file) {
+				try {
+					note = await this.app.vault.cachedRead(file);
+				} catch {
+					return null;
+				}
+			}
+		}
 		return {
 			selection: editor?.getSelection() ?? '',
 			line: editor ? editor.getLine(editor.getCursor().line) : '',
@@ -205,7 +216,9 @@ export default class ShortcutsBridgePlugin extends Plugin {
 		const bad = nameProblem(fav.name);
 		if (bad) return this.stop(bad);
 		if (NEEDS_FILE.has(fav.input) && !ctx.file) return this.stop('Open a note first.');
-		const chosen = chooseInput(fav.input, await this.gather(fav.input, ctx));
+		const gathered = await this.gather(fav.input, ctx);
+		if (!gathered) return this.stop('Could not read the note file.');
+		const chosen = chooseInput(fav.input, gathered);
 		if (chosen.mode === 'empty') return this.stop(chosen.reason);
 		const tooLong = chosen.mode === 'text' ? lengthProblem(chosen.text, this.settings.maxChars) : null;
 		if (tooLong) return this.stop(tooLong);

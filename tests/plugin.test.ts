@@ -137,5 +137,38 @@ describe('edge-case hardening', () => {
 		const picker = new ShortcutPicker(app as never, [{ name: ' Summarise ', input: 'note', output: 'none', label: 'Sum' }], 'selection', () => undefined);
 		expect(picker.emptyStateText).toContain('Type any Apple Shortcut name');
 		expect(picker.getSuggestions('summarise')).toHaveLength(1);
+		expect(picker.getSuggestions(undefined as never)).toHaveLength(1);
+
+		const rowEl = document.createElement('div');
+		picker.renderSuggestion({ name: 'Summarise', input: 'note', output: 'append', label: 'Sum' }, rowEl);
+		expect(rowEl.getAttribute('aria-label')).toBe('Sum, Summarise (input: note, output: append)');
+	});
+
+	it('announces locked shortcut blocks with polite live status and clears DOM on unload', () => {
+		const el = document.createElement('div');
+		const block = new ShortcutButton(el, 'name: Summarise\ninput: note', 'a.md', () => undefined);
+		block.draw();
+		const proEl = el.querySelector('.shortcuts-bridge-pro');
+		expect(proEl?.getAttribute('role')).toBe('status');
+		expect(proEl?.getAttribute('aria-live')).toBe('polite');
+		block.onunload();
+		expect(el.childElementCount).toBe(0);
+	});
+
+	it('handles unreadable note files safely without throwing and removes favourite commands on unload', async () => {
+		const app = App.createConfigured__({ files: { 'notes/a.md': '# Hello' } });
+		const file = app.vault.getFileByPath('notes/a.md');
+		vi.spyOn(app.vault, 'cachedRead').mockRejectedValueOnce(new Error('disk error'));
+		const plugin = new ShortcutsBridgePlugin(app as never, manifest as never);
+		await plugin.loadSettings();
+		plugin.platformOverride = { isIosApp: false, isAndroidApp: false, isDesktopApp: true, isMacOS: true, isWin: false, isLinux: false, isTablet: false };
+		const result = await plugin.runFavourite({ name: 'Summarise', input: 'note', output: 'none', label: '' }, { file: file as never, editor: null });
+		expect(result).toBeNull();
+
+		const removeSpy = vi.spyOn(plugin, 'removeCommand');
+		plugin.settings.favourites = 'Summarise | note';
+		plugin.refreshFavouriteCommands(false);
+		plugin.onunload();
+		expect(removeSpy).toHaveBeenCalledTimes(1);
 	});
 });

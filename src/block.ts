@@ -18,6 +18,10 @@ export class ShortcutButton extends MarkdownRenderChild {
 		this.draw();
 	}
 
+	onunload(): void {
+		this.containerEl.empty();
+	}
+
 	draw(): void {
 		const el = this.containerEl;
 		el.empty();
@@ -29,7 +33,11 @@ export class ShortcutButton extends MarkdownRenderChild {
 		}
 		const f = parsed.favourite;
 		if (!isPro()) {
-			el.createDiv({ cls: 'shortcuts-bridge-pro', text: proText(`Shortcut button "${f.name}" is a pro feature.`) });
+			el.createDiv({
+				cls: 'shortcuts-bridge-pro',
+				text: proText(`Shortcut button "${f.name}" is a pro feature.`),
+				attr: { role: 'status', 'aria-live': 'polite' },
+			});
 			return;
 		}
 		const details = f.output === 'none' ? `input: ${f.input}` : `input: ${f.input}, output: ${f.output}`;
