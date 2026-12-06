@@ -1,9 +1,9 @@
 {
 	"id": "shortcuts-bridge",
 	"name": "Shortcuts Bridge",
-	"version": "1.2.12",
+	"version": "1.2.13",
 	"changes": [
-		"Locked shortcut blocks now use polite live status regions and clear DOM on unload, picker rows include aria-label context, unreadable note files fail safely with a notice, and unloading removes favourite commands cleanly."
+		"The Pro settings card now shows both direct GitHub Sponsors options side by side ($29 lifetime one-time and $9/mo monthly, cancel anytime) with accessible labels."
 	],
 	"tip": "The selection input sends the current line when nothing is selected.",
 	"thanks": "Hi, I am Michael, a solo developer in Poland. Shortcuts Bridge is one of over 100 small plugins that I make. Thank you for keeping it in your editor.",
